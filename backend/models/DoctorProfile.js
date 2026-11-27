@@ -1,0 +1,4 @@
+import mongoose from 'mongoose';
+const rangeSchema=new mongoose.Schema({start:{type:String,required:true,match:/^([01]\d|2[0-3]):[0-5]\d$/},end:{type:String,required:true,match:/^([01]\d|2[0-3]):[0-5]\d$/}},{_id:false});
+const schema=new mongoose.Schema({user:{type:mongoose.Schema.Types.ObjectId,ref:'User',required:true,unique:true,index:true},specialization:{type:String,trim:true,default:''},qualification:{type:String,trim:true,default:''},experience:{type:Number,min:0,default:0},consultationFee:{type:Number,min:0,default:0},about:{type:String,default:''},clinicAddress:{type:String,default:''},weeklyAvailability:{type:Map,of:[rangeSchema],default:{}},appointmentDuration:{type:Number,min:15,max:120,default:30},isApproved:{type:Boolean,default:false}},{timestamps:true});
+export default mongoose.model('DoctorProfile',schema);
