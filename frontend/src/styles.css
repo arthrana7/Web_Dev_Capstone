@@ -75,3 +75,15 @@
 .dial-hand-wrap.minute-dial-hand .dial-hand-tip{border-color:rgba(242,190,126,.55);background:rgba(224,163,93,.18)}
 .real-clock-face.minute-mode .dial-number.dial-selected{background:#e0a35d;border-color:#fce0b8;color:#2b1906;box-shadow:0 0 0 4px rgba(224,163,93,.28),0 0 20px rgba(224,163,93,.5)}
 @media(max-width:760px){.reschedule-controls{grid-template-columns:1fr}.stylish-clock-face{width:130px;height:130px}}
+
+/* Dark (Available) vs Light (Booked / No Slots) Calendar Dates + Example Legend */
+.stylish-calendar .date-grid button.day-available{color:#173844;font-weight:700}
+.stylish-calendar .date-grid button.day-blocked,.stylish-calendar .date-grid button:disabled{color:#b9c5bf;font-weight:400;cursor:not-allowed;opacity:.65}
+.stylish-calendar .date-grid button.day-blocked:hover{background:transparent;transform:none}
+.stylish-calendar .calendar-legend{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid #eef2ef;font-size:10px;color:#62736c}
+.stylish-calendar .calendar-legend span{display:inline-flex;align-items:center;gap:6px}
+.legend-sample{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;font-size:10px;line-height:1}
+.legend-sample-dark{background:#eef5f1;color:#173844;font-weight:800;border:1px solid #cfe0d7}
+.legend-sample-light{background:#f8faf9;color:#b4c0ba;font-weight:500;border:1px dashed #dce4df}
+.calendar-legend-compact{margin-top:10px;padding-top:9px;gap:8px 12px;font-size:9px}
+.calendar-legend-compact .legend-sample{width:19px;height:19px;font-size:9px}

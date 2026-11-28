@@ -14,7 +14,7 @@ function format12Hour(time){
   return {text:`${String(h12).padStart(2,'0')}:${String(mRaw).padStart(2,'0')}`,period};
 }
 
-function StylishCalendar({month,onMonthChange,selectedDate,onSelectDate,minDate,compact=false}){
+function StylishCalendar({month,onMonthChange,selectedDate,onSelectDate,minDate,compact=false,fullDates=[],unavailableWeekdays=[]}){
   const today=new Date();
   today.setHours(0,0,0,0);
   const floorDate=minDate?new Date(`${minDate}T00:00:00`):today;
@@ -24,6 +24,8 @@ function StylishCalendar({month,onMonthChange,selectedDate,onSelectDate,minDate,
   const daysInMonth=new Date(month.getFullYear(),month.getMonth()+1,0).getDate();
   const canGoBack=month.getFullYear()>floorDate.getFullYear()||month.getMonth()>floorDate.getMonth();
   const todayKey=dateKey(today);
+  const fullSet=new Set(fullDates);
+  const offSet=new Set(unavailableWeekdays);
 
   return (
     <div className={`stylish-calendar ${compact?'stylish-calendar-compact':''}`}>
@@ -35,8 +37,9 @@ function StylishCalendar({month,onMonthChange,selectedDate,onSelectDate,minDate,
         <div className="month-controls">
           <button type="button" className="today-jump" onClick={()=>{
             const now=new Date();
+            const nowKey=dateKey(now);
             onMonthChange(new Date(now.getFullYear(),now.getMonth(),1));
-            if(now>=floorDate) onSelectDate(dateKey(now));
+            if(now>=floorDate&&!fullSet.has(nowKey)&&!offSet.has(now.getDay())) onSelectDate(nowKey);
           }}>Today</button>
           <button type="button" aria-label="Previous month" disabled={!canGoBack} onClick={()=>onMonthChange(new Date(month.getFullYear(),month.getMonth()-1,1))}>‹</button>
           <button type="button" aria-label="Next month" onClick={()=>onMonthChange(new Date(month.getFullYear(),month.getMonth()+1,1))}>›</button>
@@ -51,15 +54,20 @@ function StylishCalendar({month,onMonthChange,selectedDate,onSelectDate,minDate,
           const d=new Date(month.getFullYear(),month.getMonth(),i+1);
           const key=dateKey(d);
           const past=d<floorDate;
+          const isFull=fullSet.has(key);
+          const isOff=offSet.has(d.getDay());
+          const blocked=past||isFull||isOff;
           const isToday=key===todayKey;
           const isChosen=selectedDate===key;
+          const title=isFull?'Fully booked (10/10 appointments)':isOff?'Doctor unavailable on this day':past?'Past date':'Available to book';
           return (
             <button
               type="button"
               key={key}
-              disabled={past}
+              disabled={blocked}
+              title={title}
               aria-pressed={isChosen}
-              className={`${isChosen?'chosen':''} ${isToday?'is-today':''} ${past?'past':''}`}
+              className={`${isChosen?'chosen':''} ${isToday?'is-today':''} ${blocked?'day-blocked':'day-available'}`}
               onClick={()=>onSelectDate(key)}
             >
               <span>{i+1}</span>
@@ -67,13 +75,11 @@ function StylishCalendar({month,onMonthChange,selectedDate,onSelectDate,minDate,
           );
         })}
       </div>
-      {!compact&&(
-        <div className="calendar-legend">
-          <span><i/> Available to check</span>
-          <span><i className="legend-today"/> Today</span>
-          <span><i className="legend-selected"/> Selected</span>
-        </div>
-      )}
+      <div className={`calendar-legend ${compact?'calendar-legend-compact':''}`}>
+        <span><b className="legend-sample legend-sample-dark">15</b> Dark date = Available</span>
+        <span><b className="legend-sample legend-sample-light">16</b> Light date = Booked / No slots available</span>
+        {!compact&&<span><i className="legend-selected"/> Selected</span>}
+      </div>
     </div>
   );
 }
@@ -117,6 +123,7 @@ function RescheduleModal({appointment,onClose,onSaved}){
   const[month,setMonth]=useState(()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),1)});
   const[date,setDate]=useState('');
   const[slots,setSlots]=useState([]);
+  const[monthMeta,setMonthMeta]=useState({fullDates:[],unavailableWeekdays:[]});
   const[selected,setSelected]=useState(null);
   const[loading,setLoading]=useState(false);
   const[saving,setSaving]=useState(false);
@@ -124,6 +131,15 @@ function RescheduleModal({appointment,onClose,onSaved}){
   const doctorId=appointment.doctor?._id||appointment.doctor;
   const today=new Date();
   const minDate=`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
+  const monthKey=`${month.getFullYear()}-${String(month.getMonth()+1).padStart(2,'0')}`;
+
+  useEffect(()=>{
+    let active=true;
+    api(`/doctors/${doctorId}/availability/month?month=${monthKey}`)
+      .then(d=>{if(active)setMonthMeta({fullDates:d.fullDates||[],unavailableWeekdays:d.unavailableWeekdays||[]})})
+      .catch(()=>{});
+    return()=>{active=false};
+  },[doctorId,monthKey]);
 
   useEffect(()=>{
     if(!date){setSlots([]);return}
@@ -159,7 +175,7 @@ function RescheduleModal({appointment,onClose,onSaved}){
           <div>
             <p className="eyebrow">UPDATE YOUR VISIT</p>
             <h2 id="reschedule-title">Choose a new date &amp; time</h2>
-            <p>Open times are checked against the doctor’s current schedule.</p>
+            <p>Open times are checked against the doctor’s current schedule (max 10/day).</p>
           </div>
           <button className="modal-close" type="button" aria-label="Close" onClick={onClose}>×</button>
         </header>
@@ -171,6 +187,8 @@ function RescheduleModal({appointment,onClose,onSaved}){
               selectedDate={date}
               onSelectDate={next=>{setDate(next);setError('')}}
               minDate={minDate}
+              fullDates={monthMeta.fullDates}
+              unavailableWeekdays={monthMeta.unavailableWeekdays}
               compact
             />
           </div>
@@ -191,7 +209,7 @@ function RescheduleModal({appointment,onClose,onSaved}){
     </div>
   );
 }
-function AppointmentBook(){const{id}=useParams();const[doctor,setDoctor]=useState(null),[month,setMonth]=useState(()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),1)}),[date,setDate]=useState(''),[slots,setSlots]=useState([]),[selected,setSelected]=useState(null),[loadingSlots,setLoadingSlots]=useState(false),[busy,setBusy]=useState(false),[msg,setMsg]=useState('');const today=new Date();today.setHours(0,0,0,0);const dateKey=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;const firstDay=new Date(month.getFullYear(),month.getMonth(),1),offset=(firstDay.getDay()+6)%7,daysInMonth=new Date(month.getFullYear(),month.getMonth()+1,0).getDate();const selectedDate=date?new Date(`${date}T12:00:00`):null;const canGoBack=month.getFullYear()>today.getFullYear()||month.getMonth()>today.getMonth();useEffect(()=>{let active=true;api(`/doctors/${id}`).then(p=>{if(active)setDoctor(p)}).catch(e=>{if(active)setMsg(e.message)});return()=>{active=false}},[id]);useEffect(()=>{if(!date){setSlots([]);return}let active=true;setLoadingSlots(true);setSelected(null);setMsg('');api(`/doctors/${id}/availability?date=${date}`).then(d=>{if(active)setSlots(d.slots)}).catch(e=>{if(active){setSlots([]);setMsg(e.message)}}).finally(()=>{if(active)setLoadingSlots(false)});return()=>{active=false}},[date,id]);async function book(){if(!selected)return;setBusy(true);setMsg('');try{await api('/appointments',{method:'POST',body:JSON.stringify({doctorId:id,date,startTime:selected.startTime})});setMsg('Your appointment is booked. You can find it in your dashboard.');setSelected(null);const d=await api(`/doctors/${id}/availability?date=${date}`);setSlots(d.slots)}catch(e){setMsg(e.message);try{const d=await api(`/doctors/${id}/availability?date=${date}`);setSlots(d.slots)}catch{}}finally{setBusy(false)}}function chooseDay(d){if(d<today)return;const next=dateKey(d);setDate(next);setMsg('')}return <Guard roles={['patient']}><main className="booking-page"><div className="booking-breadcrumb"><Link to="/doctors">Find a doctor</Link><span> / </span><span>Book appointment</span></div><div className="booking-title"><div><p className="eyebrow">APPOINTMENT BOOKING</p><h1>Choose care on your schedule.</h1><p className="lead">Select a date and a time that works for you. Only open appointment times are shown.</p></div><div className="secure-note"><span>✓</span> Private and secure</div></div>{msg&&<p className={msg.startsWith('Your appointment')?'success booking-message':'error booking-message'} role="status">{msg}</p>}<div className="booking-layout"><aside className="booking-aside"><p className="eyebrow">YOUR SPECIALIST</p>{doctor?<><div className="booking-doctor"><div className="doctor-monogram large">{doctor.user?.name?.split(' ').map(w=>w[0]).join('').slice(0,2)}</div><div><h2>Dr. {doctor.user?.name}</h2><span>{doctor.specialization||'Specialist'}</span></div></div><div className="booking-facts"><div><span>Qualification</span><b>{doctor.qualification||'Doctor'}</b></div><div><span>Experience</span><b>{doctor.experience||0} years</b></div><div><span>Consultation</span><b>₹{doctor.consultationFee||0}</b></div><div><span>Appointment</span><b>{doctor.appointmentDuration||30} minutes</b></div></div>{doctor.clinicAddress&&<div className="clinic-note"><span>⌖</span><div><small>CLINIC</small><p>{doctor.clinicAddress}</p></div></div>}</>:<p>Loading doctor details…</p>}<div className="booking-help"><b>Need to change your plans?</b><p>You can review or reschedule booked visits from your patient dashboard.</p></div></aside><section className="booking-card"><div className="booking-progress"><div className={date?'complete':'active'}><span>{date?'✓':'1'}</span><div><b>Choose a date</b><small>Pick a day for your visit</small></div></div><i></i><div className={selected?'active':''}><span>2</span><div><b>Choose a time</b><small>Select an open slot</small></div></div></div><div className="booking-main-grid"><section className="calendar-panel"><StylishCalendar month={month} onMonthChange={setMonth} selectedDate={date} onSelectDate={next=>{setDate(next);setMsg('')}}/></section><section className="time-panel"><div className="time-heading"><div><p className="eyebrow">OPEN TIMES</p><h2>{selectedDate?selectedDate.toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'}):'Select a date first'}</h2></div><span className="timezone">LOCAL TIME</span></div><div className="time-content"><ClockPreview time={selected?.startTime}/><div className="time-options">{!date?<div className="time-empty"><span className="small-clock">◷</span><b>Your available times<br/>will appear here</b><small>Choose a date on the calendar</small></div>:loadingSlots?<p className="slot-loading">Checking live availability…</p>:slots.length?<><p className="slot-label">AVAILABLE APPOINTMENTS</p><div className="slot-list">{slots.map(slot=><button type="button" key={slot.startTime} aria-pressed={selected?.startTime===slot.startTime} className={selected?.startTime===slot.startTime?'selected-slot':''} onClick={()=>setSelected(slot)}><span>{slot.startTime}</span><small>{slot.endTime}</small></button>)}</div></>:<div className="time-empty"><span className="small-clock">◷</span><b>No open times on this date</b><small>Try another day in the calendar</small></div>}</div></div></section></div><div className="booking-footer"><div><span className="confirm-icon">✓</span><div><b>{selected?'Ready to confirm your visit':'Your appointment is not booked yet'}</b><small>{selected&&selectedDate?`${selectedDate.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})} at ${selected.startTime}`:'Choose a date and available time to continue'}</small></div></div><button className="button confirm-booking" disabled={!selected||busy} onClick={book}>{busy?'Booking…':'Confirm appointment'} <span>→</span></button></div></section></div></main></Guard>}
+function AppointmentBook(){const{id}=useParams();const[doctor,setDoctor]=useState(null),[month,setMonth]=useState(()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),1)}),[date,setDate]=useState(''),[slots,setSlots]=useState([]),[monthMeta,setMonthMeta]=useState({fullDates:[],unavailableWeekdays:[]}),[loadingSlots,setLoadingSlots]=useState(false),[selected,setSelected]=useState(null),[busy,setBusy]=useState(false),[msg,setMsg]=useState('');const today=new Date();today.setHours(0,0,0,0);const monthKey=`${month.getFullYear()}-${String(month.getMonth()+1).padStart(2,'0')}`;const selectedDate=date?new Date(`${date}T12:00:00`):null;function loadMonth(){return api(`/doctors/${id}/availability/month?month=${monthKey}`).then(d=>setMonthMeta({fullDates:d.fullDates||[],unavailableWeekdays:d.unavailableWeekdays||[]})).catch(()=>{})}useEffect(()=>{let active=true;api(`/doctors/${id}`).then(p=>{if(active)setDoctor(p)}).catch(e=>{if(active)setMsg(e.message)});return()=>{active=false}},[id]);useEffect(()=>{let active=true;api(`/doctors/${id}/availability/month?month=${monthKey}`).then(d=>{if(active)setMonthMeta({fullDates:d.fullDates||[],unavailableWeekdays:d.unavailableWeekdays||[]})}).catch(()=>{});return()=>{active=false}},[id,monthKey]);useEffect(()=>{if(!date){setSlots([]);return}let active=true;setLoadingSlots(true);setSelected(null);setMsg('');api(`/doctors/${id}/availability?date=${date}`).then(d=>{if(active)setSlots(d.slots)}).catch(e=>{if(active){setSlots([]);setMsg(e.message)}}).finally(()=>{if(active)setLoadingSlots(false)});return()=>{active=false}},[date,id]);async function book(){if(!selected)return;setBusy(true);setMsg('');try{await api('/appointments',{method:'POST',body:JSON.stringify({doctorId:id,date,startTime:selected.startTime})});setMsg('Your appointment is booked. You can find it in your dashboard.');setSelected(null);const [d]=await Promise.all([api(`/doctors/${id}/availability?date=${date}`),loadMonth()]);setSlots(d.slots);if(d.isDayFull)setDate('')}catch(e){setMsg(e.message);try{const [d]=await Promise.all([api(`/doctors/${id}/availability?date=${date}`),loadMonth()]);setSlots(d.slots)}catch{}}finally{setBusy(false)}}return <Guard roles={['patient']}><main className="booking-page"><div className="booking-breadcrumb"><Link to="/doctors">Find a doctor</Link><span> / </span><span>Book appointment</span></div><div className="booking-title"><div><p className="eyebrow">APPOINTMENT BOOKING</p><h1>Choose care on your schedule.</h1><p className="lead">Select a date and a time that works for you. Only open appointment times are shown.</p></div><div className="secure-note"><span>✓</span> Private and secure</div></div>{msg&&<p className={msg.startsWith('Your appointment')?'success booking-message':'error booking-message'} role="status">{msg}</p>}<div className="booking-layout"><aside className="booking-aside"><p className="eyebrow">YOUR SPECIALIST</p>{doctor?<><div className="booking-doctor"><div className="doctor-monogram large">{doctor.user?.name?.split(' ').map(w=>w[0]).join('').slice(0,2)}</div><div><h2>Dr. {doctor.user?.name}</h2><span>{doctor.specialization||'Specialist'}</span></div></div><div className="booking-facts"><div><span>Qualification</span><b>{doctor.qualification||'Doctor'}</b></div><div><span>Experience</span><b>{doctor.experience||0} years</b></div><div><span>Consultation</span><b>₹{doctor.consultationFee||0}</b></div><div><span>Appointment</span><b>{doctor.appointmentDuration||30} minutes</b></div></div>{doctor.clinicAddress&&<div className="clinic-note"><span>⌖</span><div><small>CLINIC</small><p>{doctor.clinicAddress}</p></div></div>}</>:<p>Loading doctor details…</p>}<div className="booking-help"><b>Need to change your plans?</b><p>You can review or reschedule booked visits from your patient dashboard.</p></div></aside><section className="booking-card"><div className="booking-progress"><div className={date?'complete':'active'}><span>{date?'✓':'1'}</span><div><b>Choose a date</b><small>Pick a day for your visit</small></div></div><i></i><div className={selected?'active':''}><span>2</span><div><b>Choose a time</b><small>Select an open slot</small></div></div></div><div className="booking-main-grid"><section className="calendar-panel"><StylishCalendar month={month} onMonthChange={setMonth} selectedDate={date} onSelectDate={next=>{setDate(next);setMsg('')}} fullDates={monthMeta.fullDates} unavailableWeekdays={monthMeta.unavailableWeekdays}/></section><section className="time-panel"><div className="time-heading"><div><p className="eyebrow">OPEN TIMES</p><h2>{selectedDate?selectedDate.toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'}):'Select a date first'}</h2></div><span className="timezone">LOCAL TIME</span></div><div className="time-content"><ClockPreview time={selected?.startTime}/><div className="time-options">{!date?<div className="time-empty"><span className="small-clock">◷</span><b>Your available times<br/>will appear here</b><small>Choose a date on the calendar</small></div>:loadingSlots?<p className="slot-loading">Checking live availability…</p>:slots.length?<><p className="slot-label">AVAILABLE APPOINTMENTS</p><div className="slot-list">{slots.map(slot=><button type="button" key={slot.startTime} aria-pressed={selected?.startTime===slot.startTime} className={selected?.startTime===slot.startTime?'selected-slot':''} onClick={()=>setSelected(slot)}><span>{slot.startTime}</span><small>{slot.endTime}</small></button>)}</div></>:<div className="time-empty"><span className="small-clock">◷</span><b>No open times on this date</b><small>Try another day in the calendar</small></div>}</div></div></section></div><div className="booking-footer"><div><span className="confirm-icon">✓</span><div><b>{selected?'Ready to confirm your visit':'Your appointment is not booked yet'}</b><small>{selected&&selectedDate?`${selectedDate.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})} at ${selected.startTime}`:'Choose a date and available time to continue'}</small></div></div><button className="button confirm-booking" disabled={!selected||busy} onClick={book}>{busy?'Booking…':'Confirm appointment'} <span>→</span></button></div></section></div></main></Guard>}
 function Dashboard(){const{user}=useAuth();return <Guard><DashboardContent user={user}/></Guard>}
 function DashboardContent({user}){const[rows,setRows]=useState([]),[summary,setSummary]=useState(null),[err,setErr]=useState(''),[rescheduleFor,setRescheduleFor]=useState(null);useEffect(()=>{const p=user.role==='admin'?api('/admin/dashboard').then(setSummary):api(user.role==='doctor'?'/doctors/me/dashboard':'/patients/dashboard').then(setSummary);api(user.role==='admin'?'/admin/appointments':'/appointments/my').then(setRows).catch(e=>setErr(e.message));p.catch(e=>setErr(e.message))},[user]);const title={patient:'Your care overview',doctor:'Your practice',admin:'Platform overview'}[user.role];let stats=[];if(summary){if(user.role==='admin')stats=[...(summary.users||[]).map(x=>[x.count,x.role+'s']),[summary.totalAppointments||0,'total appointments'],[summary.upcomingAppointments||0,'upcoming appointments'],...(summary.appointments||[]).map(x=>[x.count,x.status+' appointments'])];else if(user.role==='doctor')stats=[...(summary.stats||[]).map(x=>[x.count,x.status+' appointments']),[summary.upcomingAppointments||0,'upcoming appointments']];else{stats=(summary.counts||[]).map(x=>[x.count,x.status+' appointments']);if(summary.nextAppointment)stats.push([new Date(summary.nextAppointment.appointmentDate).toLocaleDateString(),'next appointment']);}}async function action(path,id){try{await api(`/appointments/${id}/${path}`,{method:'PATCH',body:'{}'});setRows(await api(user.role==='admin'?'/admin/appointments':'/appointments/my'))}catch(e){setErr(e.message)}}return <main className="page"><p className="eyebrow">{user.role.toUpperCase()} WORKSPACE</p><h1>{title}</h1><p className="lead">Welcome, {user.name}. Here’s what needs your attention.</p><div className="workspace"><aside className="side-nav"><span className="eyebrow">WORKSPACE</span>{user.role==='patient'&&<><a href="#profile">My profile</a><a href="/doctors">Find a doctor</a><a href="#appointments">My appointments</a></>}{user.role==='doctor'&&<><a href="#profile">Professional profile</a><a href="#availability">Availability</a><a href="#appointments">Appointments</a></>}{user.role==='admin'&&<><a href="#appointments">Appointments</a><a href="#accounts">Account management</a></>}</aside><div className="workspace-body">{err&&<p className="error">{err}</p>}{summary&&<div className="stats">{stats.map(x=><div className="stat" key={x[1]}><b>{x[0]}</b><span>{x[1]}</span></div>)}</div>}{user.role==='admin'&&summary?.monthly?.length>0&&<section className="analytics"><h2>Appointments by month</h2><div className="month-bars">{summary.monthly.map(item=><div key={item.month}><div className="bar-track"><span style={{height:`${Math.max(6,item.count/Math.max(...summary.monthly.map(x=>x.count))*100)}%`}}/></div><b>{item.count}</b><small>{item.month}</small></div>)}</div></section>}{user.role==='patient'&&<PatientSettings/>}<section className="table-section" id="appointments"><div className="section-title"><h2>{user.role==='admin'?'All appointments':'Your appointments'}</h2>{user.role==='patient'&&<Link to="/doctors">Find a doctor →</Link>}</div>{rows.length?<div className="table-wrap"><table><thead><tr><th>Date</th><th>Time</th><th>{user.role==='doctor'?'Patient':'Doctor / patient'}</th><th>Status</th><th>Actions</th></tr></thead><tbody>{rows.map(a=><tr key={a._id}><td>{new Date(a.appointmentDate).toLocaleDateString()}</td><td>{a.startTime}</td><td>{user.role==='doctor'?a.patient?.name:user.role==='admin'?`${a.patient?.name} / ${a.doctor?.name}`:a.doctor?.name}</td><td><span className={`badge ${a.status}`}>{a.status}</span></td><td>{a.status==='booked'&&<>{user.role==='doctor'&&<button className="small-action" onClick={()=>action('complete',a._id)}>Complete</button>}{user.role==='patient'&&<button className="small-action" onClick={()=>setRescheduleFor(a)}>Reschedule</button>}<button className="small-action danger-text" onClick={()=>action('cancel',a._id)}>Cancel</button></>}</td></tr>)}</tbody></table></div>:<div className="empty"><b>No appointments yet</b><p>Your appointment list will appear here once you book or receive one.</p></div>}</section>{user.role==='doctor'&&<DoctorSettings/>}{user.role==='admin'&&<AdminUsers/>}{rescheduleFor&&<RescheduleModal appointment={rescheduleFor} onClose={()=>setRescheduleFor(null)} onSaved={async()=>{setRescheduleFor(null);setRows(await api('/appointments/my'))}}/>}</div></div></main>}
 function PatientSettings(){const[profile,setProfile]=useState(null),[form,setForm]=useState({name:'',phone:''}),[notice,setNotice]=useState('');useEffect(()=>{api('/patients/profile').then(d=>{setProfile(d.user);setForm({name:d.user.name||'',phone:d.user.phone||''})}).catch(e=>setNotice(e.message))},[]);async function save(e){e.preventDefault();try{const d=await api('/patients/profile',{method:'PUT',body:JSON.stringify(form)});setProfile(d.user);setNotice('Profile saved.')}catch(x){setNotice(x.message)}}function change(e){setForm(current=>({...current,[e.target.name]:e.target.value}))}return <section className="settings" id="profile"><h2>Your profile</h2>{profile&&<form className="settings-grid" onSubmit={save}><label>Full name<input name="name" value={form.name} onChange={change}/></label><label>Phone<input name="phone" value={form.phone} onChange={change}/></label><button className="button">Save profile</button></form>}<p>{notice}</p></section>}
