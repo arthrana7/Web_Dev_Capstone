@@ -163,3 +163,14 @@
 .doc-side-note{text-align:center;font-size:11px;color:#83918b;margin:12px 0 0}
 
 @media(max-width:860px){.doc-hero-card{flex-direction:column;align-items:flex-start}.doc-hero-cta{align-items:flex-start;width:100%}.doc-hero-fee{text-align:left}.doc-profile-grid{grid-template-columns:1fr}.doc-highlights{grid-template-columns:1fr}}
+
+/* Dynamic Navbar, Logout Pill, User Badge & Quick Navigation */
+.nav-dash{font-weight:700;color:#1d5559!important}
+.nav-user-pill{padding:6px 11px;border-radius:999px;background:#eef4f1;border:1px solid #d6e4dc;color:#173844;font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:5px}
+.nav-user-pill i{font-style:normal;text-transform:uppercase;font-size:9px;letter-spacing:.6px;color:#287c78;background:#fff;padding:2px 6px;border-radius:999px}
+.nav-logout{padding:9px 15px;border:1px solid #e7ccc9;background:#fdf4f3;color:#a84646;border-radius:5px;font-size:13px;font-weight:700;cursor:pointer;transition:all .16s ease}
+.nav-logout:hover{background:#a84646;color:#fff;border-color:#a84646}
+.quick-nav-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:22px;padding:10px 14px;background:#fff;border:1px solid #e5ebe7;border-radius:8px;font-size:12px;font-weight:700}
+.quick-nav-bar a{color:#287c78;transition:color .15s ease}
+.quick-nav-bar a:hover{color:#173844}
+.auth-home-link{display:inline-block;margin-bottom:20px;font-size:12px;font-weight:700;color:#287c78}
