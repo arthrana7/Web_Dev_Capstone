@@ -8,9 +8,13 @@ export function AuthProvider({children}){
     const rt=getRefreshToken();
     const tryRefresh=()=>api('/auth/refresh',{method:'POST',body:JSON.stringify(rt?{refreshToken:rt}:{})}).then(d=>{setAccessToken(d.accessToken);if(d.refreshToken)setRefreshToken(d.refreshToken);return authApi.me()}).then(d=>persistUser(d.user));
     if(hasToken){
-      authApi.me().then(d=>persistUser(d.user)).catch(()=>tryRefresh().catch(()=>{setAccessToken('');setRefreshToken('');persistUser(null)})).finally(()=>setLoading(false));
+      authApi.me().then(d=>persistUser(d.user)).catch(err=>{
+        if(err?.status===401||err?.status===403){
+          return tryRefresh().catch(rErr=>{if(rErr?.status===401||rErr?.status===403){setAccessToken('');setRefreshToken('');persistUser(null);}});
+        }
+      }).finally(()=>setLoading(false));
     }else if(rt){
-      tryRefresh().catch(()=>{setAccessToken('');setRefreshToken('');persistUser(null)}).finally(()=>setLoading(false));
+      tryRefresh().catch(rErr=>{if(rErr?.status===401||rErr?.status===403){setAccessToken('');setRefreshToken('');persistUser(null);}}).finally(()=>setLoading(false));
     }else{
       setLoading(false);
     }

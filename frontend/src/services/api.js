@@ -18,7 +18,7 @@ export async function api(path,options={}){
     }
   }
   const data=await response.json().catch(()=>({message:'Unexpected server response'}));
-  if(!response.ok)throw new Error(data.message||'Request failed');
+  if(!response.ok){const err=new Error(data.message||'Request failed');err.status=response.status;throw err;}
   return data.data;
 }
 export const authApi={
