@@ -1,2 +1,22 @@
-import{createContext,useContext,useEffect,useState}from'react';import{api,authApi,setAccessToken}from'../services/api';const Auth=createContext(null);export const useAuth=()=>useContext(Auth);
-export function AuthProvider({children}){const[user,setUser]=useState(()=>{try{const raw=sessionStorage.getItem('docbook_user');return raw?JSON.parse(raw):null}catch{return null}}),[loading,setLoading]=useState(true);function persistUser(u){setUser(u);if(u)sessionStorage.setItem('docbook_user',JSON.stringify(u));else sessionStorage.removeItem('docbook_user');}useEffect(()=>{const hasToken=Boolean(sessionStorage.getItem('docbook_token'));if(hasToken){authApi.me().then(d=>persistUser(d.user)).catch(()=>{api('/auth/refresh',{method:'POST'}).then(d=>{setAccessToken(d.accessToken);return authApi.me()}).then(d=>persistUser(d.user)).catch(()=>{setAccessToken('');persistUser(null)})}).finally(()=>setLoading(false));}else{api('/auth/refresh',{method:'POST'}).then(d=>{setAccessToken(d.accessToken);return authApi.me()}).then(d=>persistUser(d.user)).catch(()=>{}).finally(()=>setLoading(false));}},[]);async function login(form){const d=await authApi.login(form);setAccessToken(d.accessToken);persistUser(d.user);return d.user}async function register(form){const d=await authApi.register(form);setAccessToken(d.accessToken);persistUser(d.user);return d.user}async function logout(){try{await authApi.logout()}finally{setAccessToken('');persistUser(null)}}return <Auth.Provider value={{user,setUser:persistUser,loading,login,register,logout}}>{children}</Auth.Provider>}
+import{createContext,useContext,useEffect,useState}from'react';import{api,authApi,getRefreshToken,setAccessToken,setRefreshToken}from'../services/api';const Auth=createContext(null);export const useAuth=()=>useContext(Auth);
+export function AuthProvider({children}){
+  const[user,setUser]=useState(()=>{try{const raw=localStorage.getItem('docbook_user');return raw?JSON.parse(raw):null}catch{return null}});
+  const[loading,setLoading]=useState(true);
+  function persistUser(u){setUser(u);if(u)localStorage.setItem('docbook_user',JSON.stringify(u));else localStorage.removeItem('docbook_user');}
+  useEffect(()=>{
+    const hasToken=Boolean(localStorage.getItem('docbook_token'));
+    const rt=getRefreshToken();
+    const tryRefresh=()=>api('/auth/refresh',{method:'POST',body:JSON.stringify(rt?{refreshToken:rt}:{})}).then(d=>{setAccessToken(d.accessToken);if(d.refreshToken)setRefreshToken(d.refreshToken);return authApi.me()}).then(d=>persistUser(d.user));
+    if(hasToken){
+      authApi.me().then(d=>persistUser(d.user)).catch(()=>tryRefresh().catch(()=>{setAccessToken('');setRefreshToken('');persistUser(null)})).finally(()=>setLoading(false));
+    }else if(rt){
+      tryRefresh().catch(()=>{setAccessToken('');setRefreshToken('');persistUser(null)}).finally(()=>setLoading(false));
+    }else{
+      setLoading(false);
+    }
+  },[]);
+  async function login(form){const d=await authApi.login(form);setAccessToken(d.accessToken);if(d.refreshToken)setRefreshToken(d.refreshToken);persistUser(d.user);return d.user}
+  async function register(form){const d=await authApi.register(form);setAccessToken(d.accessToken);if(d.refreshToken)setRefreshToken(d.refreshToken);persistUser(d.user);return d.user}
+  async function logout(){try{await authApi.logout()}finally{setAccessToken('');setRefreshToken('');persistUser(null)}}
+  return <Auth.Provider value={{user,setUser:persistUser,loading,login,register,logout}}>{children}</Auth.Provider>
+}
