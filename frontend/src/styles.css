@@ -108,3 +108,58 @@
 .span-full{grid-column:1 / -1}
 .patient-form-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:6px}
 @media(max-width:760px){.patient-profile-head{flex-direction:column;align-items:flex-start}.patient-info-grid{grid-template-columns:1fr}.info-tile-wide{grid-column:auto}}
+
+/* Enhanced Doctor Directory Cards & Stylish Doctor Profile Page */
+.doctor-card{border-radius:10px;display:flex;flex-direction:column;transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+.doctor-card:hover{transform:translateY(-3px);border-color:#c6dad0;box-shadow:0 12px 28px rgba(23,56,68,.07)}
+.doctor-card-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px}
+.doctor-card-top .doctor-monogram{margin-bottom:0}
+.verified-chip{display:inline-flex;align-items:center;gap:4px;padding:4px 9px;border-radius:999px;background:#eaf4ee;color:#2c6e59;font-size:10px;font-weight:700;letter-spacing:.3px}
+.doc-meta{margin:4px 0 8px}
+.doc-clinic{font-size:12px!important;color:#5e7069!important;margin:0 0 14px;line-height:1.45}
+.doc-fee-row{display:flex;justify-content:space-between;align-items:center;padding:10px 0 0;margin-top:auto;font-size:12px;color:#6c7d76}
+.doc-fee-row b{font:700 15px Manrope,sans-serif;color:#173844}
+.card-actions-foot{margin-top:12px;padding-top:14px;gap:8px}
+.card-btn-secondary,.card-btn-primary{flex:1;text-align:center;padding:9px 10px;border-radius:5px;font-size:11px;font-weight:700;transition:all .16s ease}
+.card-btn-secondary{border:1px solid #d4e1da;background:#f7faf8;color:#234c48!important}
+.card-btn-secondary:hover{background:#e9f2ed;border-color:#9fc0b2}
+.card-btn-primary{background:#1d5559;color:#fff!important;border:1px solid #1d5559}
+.card-btn-primary:hover{background:#153f45}
+
+.doc-profile-page{padding-top:36px}
+.doc-hero-card{background:linear-gradient(135deg,#13303a 0%,#1b4950 100%);color:#fff;padding:28px 30px;border-radius:12px;display:flex;justify-content:space-between;align-items:center;gap:24px;box-shadow:0 16px 38px rgba(19,48,58,.18);margin-bottom:24px}
+.doc-hero-left{display:flex;align-items:center;gap:20px}
+.doc-hero-avatar{margin:0;width:78px;height:78px;font-size:24px;background:#e6f2ec;color:#173844;flex:none;box-shadow:0 8px 20px rgba(0,0,0,.2)}
+.doc-badges{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.spec-pill{padding:4px 10px;border-radius:999px;background:rgba(125,193,169,.2);border:1px solid rgba(125,193,169,.4);color:#9ee3c9;font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase}
+.doc-hero-card h1{color:#fff;font-size:32px;margin:0 0 6px;letter-spacing:-1px}
+.doc-hero-sub{margin:0;color:#c3d7d0;font-size:14px}
+.doc-hero-cta{display:flex;flex-direction:column;align-items:flex-end;gap:10px;flex:none}
+.doc-hero-fee{text-align:right}
+.doc-hero-fee span{display:block;font-size:10px;letter-spacing:.8px;text-transform:uppercase;color:#a5c2b8}
+.doc-hero-fee b{font:800 22px Manrope,sans-serif;color:#fff}
+.doc-hero-cta .button{background:#52b88f;color:#08261e;border-radius:6px;padding:12px 20px}
+.doc-hero-cta .button:hover{background:#6fd0a8}
+
+.doc-profile-grid{display:grid;grid-template-columns:1.45fr .85fr;gap:22px;align-items:start}
+.doc-profile-main{display:flex;flex-direction:column;gap:20px}
+.doc-section-card,.doc-side-card{background:#fff;border:1px solid #e3eae6;border-radius:10px;padding:24px;box-shadow:0 6px 20px rgba(23,56,68,.03)}
+.doc-section-card h2,.doc-side-card h3{font:700 20px Manrope,sans-serif;color:#173844;margin:6px 0 14px}
+.doc-about-text{color:#586963;line-height:1.75;font-size:14px;margin:0 0 20px}
+.doc-highlights{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding-top:16px;border-top:1px solid #edf2ee}
+.doc-highlights div{background:#f7faf8;border:1px solid #e9f0ec;border-radius:6px;padding:12px}
+.doc-highlights span{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.7px;color:#7d8d86;margin-bottom:4px}
+.doc-highlights b{font:700 14px Manrope,sans-serif;color:#173844}
+.doc-hours-list{display:flex;flex-direction:column;gap:8px}
+.doc-hour-row{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-radius:6px;background:#f8fbf9;border:1px solid #edf2ee;font-size:13px}
+.doc-hour-row.open b{color:#173844}
+.doc-hour-row.open span{color:#266d63;font-weight:600;font-variant-numeric:tabular-nums}
+.doc-hour-row.closed{opacity:.6}
+.doc-hour-row.closed span{color:#8c9993;font-size:12px}
+.doc-side-item{padding:12px 0;border-bottom:1px solid #eef2ef;display:flex;flex-direction:column;gap:4px}
+.doc-side-item:last-of-type{border-bottom:0;margin-bottom:14px}
+.doc-side-item span{font-size:10px;letter-spacing:.7px;text-transform:uppercase;color:#82918a;font-weight:700}
+.doc-side-item b{font-size:13px;color:#223c42;line-height:1.5}
+.doc-side-note{text-align:center;font-size:11px;color:#83918b;margin:12px 0 0}
+
+@media(max-width:860px){.doc-hero-card{flex-direction:column;align-items:flex-start}.doc-hero-cta{align-items:flex-start;width:100%}.doc-hero-fee{text-align:left}.doc-profile-grid{grid-template-columns:1fr}.doc-highlights{grid-template-columns:1fr}}
