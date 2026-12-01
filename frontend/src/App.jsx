@@ -212,7 +212,118 @@ function RescheduleModal({appointment,onClose,onSaved}){
 function AppointmentBook(){const{id}=useParams();const[doctor,setDoctor]=useState(null),[month,setMonth]=useState(()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),1)}),[date,setDate]=useState(''),[slots,setSlots]=useState([]),[monthMeta,setMonthMeta]=useState({fullDates:[],unavailableWeekdays:[]}),[loadingSlots,setLoadingSlots]=useState(false),[selected,setSelected]=useState(null),[busy,setBusy]=useState(false),[msg,setMsg]=useState('');const today=new Date();today.setHours(0,0,0,0);const monthKey=`${month.getFullYear()}-${String(month.getMonth()+1).padStart(2,'0')}`;const selectedDate=date?new Date(`${date}T12:00:00`):null;function loadMonth(){return api(`/doctors/${id}/availability/month?month=${monthKey}`).then(d=>setMonthMeta({fullDates:d.fullDates||[],unavailableWeekdays:d.unavailableWeekdays||[]})).catch(()=>{})}useEffect(()=>{let active=true;api(`/doctors/${id}`).then(p=>{if(active)setDoctor(p)}).catch(e=>{if(active)setMsg(e.message)});return()=>{active=false}},[id]);useEffect(()=>{let active=true;api(`/doctors/${id}/availability/month?month=${monthKey}`).then(d=>{if(active)setMonthMeta({fullDates:d.fullDates||[],unavailableWeekdays:d.unavailableWeekdays||[]})}).catch(()=>{});return()=>{active=false}},[id,monthKey]);useEffect(()=>{if(!date){setSlots([]);return}let active=true;setLoadingSlots(true);setSelected(null);setMsg('');api(`/doctors/${id}/availability?date=${date}`).then(d=>{if(active)setSlots(d.slots)}).catch(e=>{if(active){setSlots([]);setMsg(e.message)}}).finally(()=>{if(active)setLoadingSlots(false)});return()=>{active=false}},[date,id]);async function book(){if(!selected)return;setBusy(true);setMsg('');try{await api('/appointments',{method:'POST',body:JSON.stringify({doctorId:id,date,startTime:selected.startTime})});setMsg('Your appointment is booked. You can find it in your dashboard.');setSelected(null);const [d]=await Promise.all([api(`/doctors/${id}/availability?date=${date}`),loadMonth()]);setSlots(d.slots);if(d.isDayFull)setDate('')}catch(e){setMsg(e.message);try{const [d]=await Promise.all([api(`/doctors/${id}/availability?date=${date}`),loadMonth()]);setSlots(d.slots)}catch{}}finally{setBusy(false)}}return <Guard roles={['patient']}><main className="booking-page"><div className="booking-breadcrumb"><Link to="/doctors">Find a doctor</Link><span> / </span><span>Book appointment</span></div><div className="booking-title"><div><p className="eyebrow">APPOINTMENT BOOKING</p><h1>Choose care on your schedule.</h1><p className="lead">Select a date and a time that works for you. Only open appointment times are shown.</p></div><div className="secure-note"><span>✓</span> Private and secure</div></div>{msg&&<p className={msg.startsWith('Your appointment')?'success booking-message':'error booking-message'} role="status">{msg}</p>}<div className="booking-layout"><aside className="booking-aside"><p className="eyebrow">YOUR SPECIALIST</p>{doctor?<><div className="booking-doctor"><div className="doctor-monogram large">{doctor.user?.name?.split(' ').map(w=>w[0]).join('').slice(0,2)}</div><div><h2>Dr. {doctor.user?.name}</h2><span>{doctor.specialization||'Specialist'}</span></div></div><div className="booking-facts"><div><span>Qualification</span><b>{doctor.qualification||'Doctor'}</b></div><div><span>Experience</span><b>{doctor.experience||0} years</b></div><div><span>Consultation</span><b>₹{doctor.consultationFee||0}</b></div><div><span>Appointment</span><b>{doctor.appointmentDuration||30} minutes</b></div></div>{doctor.clinicAddress&&<div className="clinic-note"><span>⌖</span><div><small>CLINIC</small><p>{doctor.clinicAddress}</p></div></div>}</>:<p>Loading doctor details…</p>}<div className="booking-help"><b>Need to change your plans?</b><p>You can review or reschedule booked visits from your patient dashboard.</p></div></aside><section className="booking-card"><div className="booking-progress"><div className={date?'complete':'active'}><span>{date?'✓':'1'}</span><div><b>Choose a date</b><small>Pick a day for your visit</small></div></div><i></i><div className={selected?'active':''}><span>2</span><div><b>Choose a time</b><small>Select an open slot</small></div></div></div><div className="booking-main-grid"><section className="calendar-panel"><StylishCalendar month={month} onMonthChange={setMonth} selectedDate={date} onSelectDate={next=>{setDate(next);setMsg('')}} fullDates={monthMeta.fullDates} unavailableWeekdays={monthMeta.unavailableWeekdays}/></section><section className="time-panel"><div className="time-heading"><div><p className="eyebrow">OPEN TIMES</p><h2>{selectedDate?selectedDate.toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'}):'Select a date first'}</h2></div><span className="timezone">LOCAL TIME</span></div><div className="time-content"><ClockPreview time={selected?.startTime}/><div className="time-options">{!date?<div className="time-empty"><span className="small-clock">◷</span><b>Your available times<br/>will appear here</b><small>Choose a date on the calendar</small></div>:loadingSlots?<p className="slot-loading">Checking live availability…</p>:slots.length?<><p className="slot-label">AVAILABLE APPOINTMENTS</p><div className="slot-list">{slots.map(slot=><button type="button" key={slot.startTime} aria-pressed={selected?.startTime===slot.startTime} className={selected?.startTime===slot.startTime?'selected-slot':''} onClick={()=>setSelected(slot)}><span>{slot.startTime}</span><small>{slot.endTime}</small></button>)}</div></>:<div className="time-empty"><span className="small-clock">◷</span><b>No open times on this date</b><small>Try another day in the calendar</small></div>}</div></div></section></div><div className="booking-footer"><div><span className="confirm-icon">✓</span><div><b>{selected?'Ready to confirm your visit':'Your appointment is not booked yet'}</b><small>{selected&&selectedDate?`${selectedDate.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})} at ${selected.startTime}`:'Choose a date and available time to continue'}</small></div></div><button className="button confirm-booking" disabled={!selected||busy} onClick={book}>{busy?'Booking…':'Confirm appointment'} <span>→</span></button></div></section></div></main></Guard>}
 function Dashboard(){const{user}=useAuth();return <Guard><DashboardContent user={user}/></Guard>}
 function DashboardContent({user}){const[rows,setRows]=useState([]),[summary,setSummary]=useState(null),[err,setErr]=useState(''),[rescheduleFor,setRescheduleFor]=useState(null);useEffect(()=>{const p=user.role==='admin'?api('/admin/dashboard').then(setSummary):api(user.role==='doctor'?'/doctors/me/dashboard':'/patients/dashboard').then(setSummary);api(user.role==='admin'?'/admin/appointments':'/appointments/my').then(setRows).catch(e=>setErr(e.message));p.catch(e=>setErr(e.message))},[user]);const title={patient:'Your care overview',doctor:'Your practice',admin:'Platform overview'}[user.role];let stats=[];if(summary){if(user.role==='admin')stats=[...(summary.users||[]).map(x=>[x.count,x.role+'s']),[summary.totalAppointments||0,'total appointments'],[summary.upcomingAppointments||0,'upcoming appointments'],...(summary.appointments||[]).map(x=>[x.count,x.status+' appointments'])];else if(user.role==='doctor')stats=[...(summary.stats||[]).map(x=>[x.count,x.status+' appointments']),[summary.upcomingAppointments||0,'upcoming appointments']];else{stats=(summary.counts||[]).map(x=>[x.count,x.status+' appointments']);if(summary.nextAppointment)stats.push([new Date(summary.nextAppointment.appointmentDate).toLocaleDateString(),'next appointment']);}}async function action(path,id){try{await api(`/appointments/${id}/${path}`,{method:'PATCH',body:'{}'});setRows(await api(user.role==='admin'?'/admin/appointments':'/appointments/my'))}catch(e){setErr(e.message)}}return <main className="page"><p className="eyebrow">{user.role.toUpperCase()} WORKSPACE</p><h1>{title}</h1><p className="lead">Welcome, {user.name}. Here’s what needs your attention.</p><div className="workspace"><aside className="side-nav"><span className="eyebrow">WORKSPACE</span>{user.role==='patient'&&<><a href="#profile">My profile</a><a href="/doctors">Find a doctor</a><a href="#appointments">My appointments</a></>}{user.role==='doctor'&&<><a href="#profile">Professional profile</a><a href="#availability">Availability</a><a href="#appointments">Appointments</a></>}{user.role==='admin'&&<><a href="#appointments">Appointments</a><a href="#accounts">Account management</a></>}</aside><div className="workspace-body">{err&&<p className="error">{err}</p>}{summary&&<div className="stats">{stats.map(x=><div className="stat" key={x[1]}><b>{x[0]}</b><span>{x[1]}</span></div>)}</div>}{user.role==='admin'&&summary?.monthly?.length>0&&<section className="analytics"><h2>Appointments by month</h2><div className="month-bars">{summary.monthly.map(item=><div key={item.month}><div className="bar-track"><span style={{height:`${Math.max(6,item.count/Math.max(...summary.monthly.map(x=>x.count))*100)}%`}}/></div><b>{item.count}</b><small>{item.month}</small></div>)}</div></section>}{user.role==='patient'&&<PatientSettings/>}<section className="table-section" id="appointments"><div className="section-title"><h2>{user.role==='admin'?'All appointments':'Your appointments'}</h2>{user.role==='patient'&&<Link to="/doctors">Find a doctor →</Link>}</div>{rows.length?<div className="table-wrap"><table><thead><tr><th>Date</th><th>Time</th><th>{user.role==='doctor'?'Patient':'Doctor / patient'}</th><th>Status</th><th>Actions</th></tr></thead><tbody>{rows.map(a=><tr key={a._id}><td>{new Date(a.appointmentDate).toLocaleDateString()}</td><td>{a.startTime}</td><td>{user.role==='doctor'?a.patient?.name:user.role==='admin'?`${a.patient?.name} / ${a.doctor?.name}`:a.doctor?.name}</td><td><span className={`badge ${a.status}`}>{a.status}</span></td><td>{a.status==='booked'&&<>{user.role==='doctor'&&<button className="small-action" onClick={()=>action('complete',a._id)}>Complete</button>}{user.role==='patient'&&<button className="small-action" onClick={()=>setRescheduleFor(a)}>Reschedule</button>}<button className="small-action danger-text" onClick={()=>action('cancel',a._id)}>Cancel</button></>}</td></tr>)}</tbody></table></div>:<div className="empty"><b>No appointments yet</b><p>Your appointment list will appear here once you book or receive one.</p></div>}</section>{user.role==='doctor'&&<DoctorSettings/>}{user.role==='admin'&&<AdminUsers/>}{rescheduleFor&&<RescheduleModal appointment={rescheduleFor} onClose={()=>setRescheduleFor(null)} onSaved={async()=>{setRescheduleFor(null);setRows(await api('/appointments/my'))}}/>}</div></div></main>}
-function PatientSettings(){const[profile,setProfile]=useState(null),[form,setForm]=useState({name:'',phone:''}),[notice,setNotice]=useState('');useEffect(()=>{api('/patients/profile').then(d=>{setProfile(d.user);setForm({name:d.user.name||'',phone:d.user.phone||''})}).catch(e=>setNotice(e.message))},[]);async function save(e){e.preventDefault();try{const d=await api('/patients/profile',{method:'PUT',body:JSON.stringify(form)});setProfile(d.user);setNotice('Profile saved.')}catch(x){setNotice(x.message)}}function change(e){setForm(current=>({...current,[e.target.name]:e.target.value}))}return <section className="settings" id="profile"><h2>Your profile</h2>{profile&&<form className="settings-grid" onSubmit={save}><label>Full name<input name="name" value={form.name} onChange={change}/></label><label>Phone<input name="phone" value={form.phone} onChange={change}/></label><button className="button">Save profile</button></form>}<p>{notice}</p></section>}
+function PatientSettings(){
+  const{setUser}=useAuth();
+  const[profile,setProfile]=useState(null);
+  const[editing,setEditing]=useState(false);
+  const[saving,setSaving]=useState(false);
+  const[form,setForm]=useState({name:'',phone:'',age:'',gender:'',bloodGroup:'',address:'',emergencyContact:''});
+  const[notice,setNotice]=useState({type:'',text:''});
+
+  function syncForm(u){
+    setForm({
+      name:u.name||'',
+      phone:u.phone||'',
+      age:u.age??'',
+      gender:u.gender||'',
+      bloodGroup:u.bloodGroup||'',
+      address:u.address||'',
+      emergencyContact:u.emergencyContact||''
+    });
+  }
+
+  useEffect(()=>{
+    api('/patients/profile')
+      .then(d=>{setProfile(d.user);syncForm(d.user);})
+      .catch(e=>setNotice({type:'error',text:e.message}));
+  },[]);
+
+  async function save(e){
+    e.preventDefault();
+    setSaving(true);
+    setNotice({type:'',text:''});
+    try{
+      const payload={...form,age:form.age===''?null:Number(form.age)};
+      const d=await api('/patients/profile',{method:'PUT',body:JSON.stringify(payload)});
+      setProfile(d.user);
+      setUser(d.user);
+      syncForm(d.user);
+      setEditing(false);
+      setNotice({type:'success',text:'Profile updated successfully.'});
+    }catch(x){
+      setNotice({type:'error',text:x.message||'Failed to update profile'});
+    }finally{
+      setSaving(false);
+    }
+  }
+
+  function change(e){
+    setForm(current=>({...current,[e.target.name]:e.target.value}));
+  }
+
+  const initials=profile?.name?.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase()||'PT';
+
+  return (
+    <section className="settings patient-profile-card" id="profile">
+      <div className="patient-profile-head">
+        <div className="patient-identity">
+          <div className="patient-avatar">{initials}</div>
+          <div>
+            <p className="eyebrow">PATIENT PROFILE</p>
+            <h2>{profile?profile.name:'Loading profile…'}</h2>
+            <small>{profile?.email||''}</small>
+          </div>
+        </div>
+        {profile&&!editing&&(
+          <button type="button" className="edit-profile-btn" onClick={()=>{syncForm(profile);setNotice({type:'',text:''});setEditing(true);}}>
+            ✎ Edit Profile
+          </button>
+        )}
+      </div>
+
+      {notice.text&&<p className={notice.type==='error'?'error':'success'} role="status">{notice.text}</p>}
+
+      {profile&&!editing&&(
+        <div className="patient-info-grid">
+          <div className="info-tile"><span>Phone</span><b>{profile.phone||'Not added'}</b></div>
+          <div className="info-tile"><span>Age</span><b>{profile.age?`${profile.age} yrs`:'Not added'}</b></div>
+          <div className="info-tile"><span>Gender</span><b>{profile.gender||'Not added'}</b></div>
+          <div className="info-tile"><span>Blood Group</span><b>{profile.bloodGroup||'Not added'}</b></div>
+          <div className="info-tile"><span>Emergency Contact</span><b>{profile.emergencyContact||'Not added'}</b></div>
+          <div className="info-tile info-tile-wide"><span>Address / City</span><b>{profile.address||'Not added'}</b></div>
+        </div>
+      )}
+
+      {profile&&editing&&(
+        <form className="settings-grid patient-edit-form" onSubmit={save}>
+          <label>Full name<input name="name" value={form.name} onChange={change} required/></label>
+          <label>Phone number<input name="phone" value={form.phone} onChange={change} required/></label>
+          <label>Age<input name="age" type="number" min="0" max="120" placeholder="e.g. 24" value={form.age} onChange={change}/></label>
+          <label>Gender
+            <select name="gender" value={form.gender} onChange={change}>
+              <option value="">Select gender</option>
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+              <option value="Other">Other</option>
+            </select>
+          </label>
+          <label>Blood group
+            <select name="bloodGroup" value={form.bloodGroup} onChange={change}>
+              <option value="">Select blood group</option>
+              {['A+','A-','B+','B-','AB+','AB-','O+','O-'].map(bg=><option key={bg} value={bg}>{bg}</option>)}
+            </select>
+          </label>
+          <label>Emergency contact<input name="emergencyContact" placeholder="Name or phone" value={form.emergencyContact} onChange={change}/></label>
+          <label className="span-full">Address / City<input name="address" placeholder="e.g. Sector 18, Gurugram" value={form.address} onChange={change}/></label>
+          <div className="patient-form-actions span-full">
+            <button type="button" className="secondary-button" onClick={()=>{syncForm(profile);setEditing(false);}}>Cancel</button>
+            <button className="button" type="submit" disabled={saving}>{saving?'Saving changes…':'Save Changes →'}</button>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}
 function AnalogClockPicker({value,onChange,label}){
   const parse=value||'09:00';
   const initialHour=Number(parse.slice(0,2))||0,initialMinute=Number(parse.slice(3,5))||0;

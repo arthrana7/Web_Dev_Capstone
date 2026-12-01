@@ -87,3 +87,24 @@
 .legend-sample-light{background:#f8faf9;color:#b4c0ba;font-weight:500;border:1px dashed #dce4df}
 .calendar-legend-compact{margin-top:10px;padding-top:9px;gap:8px 12px;font-size:9px}
 .calendar-legend-compact .legend-sample{width:19px;height:19px;font-size:9px}
+
+/* Patient Profile Card (View + Edit Mode) */
+.patient-profile-card{background:#fff;border:1px solid #e4eae6;padding:24px;border-radius:8px;box-shadow:0 6px 22px rgba(23,56,68,.04)}
+.patient-profile-head{display:flex;justify-content:space-between;align-items:center;gap:16px;padding-bottom:18px;border-bottom:1px solid #edf1ee;margin-bottom:18px}
+.patient-identity{display:flex;align-items:center;gap:14px}
+.patient-avatar{width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,#173844 0%,#287c78 100%);color:#fff;font:800 17px Manrope,sans-serif;display:grid;place-items:center;flex:none;box-shadow:0 6px 14px rgba(23,56,68,.18)}
+.patient-identity .eyebrow{margin:0 0 4px;font-size:9px}
+.patient-identity h2{margin:0;font-size:20px}
+.patient-identity small{color:#788881;font-size:12px}
+.edit-profile-btn{padding:9px 15px;border:1px solid #cfe0d7;border-radius:6px;background:#f4f9f6;color:#1d5559;font:700 12px Manrope,sans-serif;cursor:pointer;transition:all .18s ease}
+.edit-profile-btn:hover{background:#e5f0eb;border-color:#7fb3a0}
+.patient-info-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.info-tile{padding:12px 14px;background:#f9fbfa;border:1px solid #edf2ee;border-radius:6px;display:flex;flex-direction:column;gap:4px}
+.info-tile span{font-size:10px;letter-spacing:.7px;text-transform:uppercase;color:#82918a;font-weight:700}
+.info-tile b{font-size:13px;color:#233e43;font-weight:600}
+.info-tile-wide{grid-column:span 2}
+.patient-edit-form select{padding:12px;border:1px solid #d9e1dd;border-radius:3px;background:#fff;outline:none}
+.patient-edit-form select:focus{border-color:#43877e}
+.span-full{grid-column:1 / -1}
+.patient-form-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:6px}
+@media(max-width:760px){.patient-profile-head{flex-direction:column;align-items:flex-start}.patient-info-grid{grid-template-columns:1fr}.info-tile-wide{grid-column:auto}}
